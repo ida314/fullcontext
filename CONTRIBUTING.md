@@ -14,7 +14,7 @@ cd fullcontext
 claude --plugin-dir .
 ```
 
-That starts a session with your copy loaded, and saving a file reloads it. If you also have Full Context installed, turn that one off first with `claude plugin disable fullcontext@fullcontext`.
+That starts a session with your copy loaded, in place of an installed one, and saving a file reloads it.
 
 Before you open a pull request, run the same checks as GitHub does, and the type check:
 
