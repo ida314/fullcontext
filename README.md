@@ -2,7 +2,7 @@
 
 **See what fills Claude Code's context window, in the order it was sent, and what each piece costs.**
 
-![Pointing at a square shows what it holds, its size and its cost. Clicking it opens the contents in a pane](assets/demo.gif)
+![Two captioned screenshots in turn. Point at a square: a card above the prompt gives the size and cost of one file read. Click a square: a pane beside the conversation lists what is in it](assets/demo.gif)
 
 Full Context is a [mod](https://code.claude.com/docs/en/plugins/mods/overview) for Claude Code. It adds one row of squares under the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it.
 
