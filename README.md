@@ -1,6 +1,6 @@
 # Full Context
 
-**Visualize the context window of your agentic coders while you work.**
+**Visualize the context window of your TUI agents while you work.**
 
 ![One row of small colored squares under a coding agent's prompt](assets/bar.png)
 
