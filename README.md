@@ -1,8 +1,15 @@
+![One row of small colored squares under Claude Code's prompt](assets/bar.png)
+
 # Full Context
+
+[![Checks](https://github.com/ida314/fullcontext/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/ida314/fullcontext/actions/workflows/checks.yml)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fida314%2Ffullcontext%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version)](https://github.com/ida314/fullcontext/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Needs Claude Code 2.1.287 or later](https://img.shields.io/badge/Claude_Code-2.1.287%2B-d97757)](#install)
 
 **See what fills Claude Code's context window, in the order it was sent, and what each piece costs.**
 
-![Two captioned screenshots in turn. Point at a square: a card above the prompt gives the size and cost of one file read. Click a square: a pane beside the conversation lists what is in it](assets/demo.gif)
+![Recording of Full Context. The pointer moves along the row of squares under the prompt, and a card gives the size and cost of each part: MCP servers, tools, system prompt, CLAUDE.md, skills, and a file that Claude read. A click on the yellow squares opens a pane that lists every skill. At the end, a card shows the free space and the room left before auto-compact](assets/demo.gif)
 
 Full Context is a [mod](https://code.claude.com/docs/en/plugins/mods/overview) for Claude Code. It adds one row of squares under the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it.
 
@@ -53,8 +60,6 @@ Keep `/context` for its advice on what to trim, which Full Context does not give
 | Other agents, such as Codex CLI and OpenCode | ❌ Not supported |
 
 ## Reading the bar
-
-![One row of small colored squares under Claude Code's prompt](assets/bar.png)
 
 The first square holds the first tokens of the last request, and free space comes last. How much each square stands for depends on the window and your terminal: with a 200k window and room for 120 squares, it is about 1,700 tokens. Blocks such as the system prompt always get at least one square, regardless of their size.
 
