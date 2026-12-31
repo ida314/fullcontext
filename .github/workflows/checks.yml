@@ -1,0 +1,29 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The version the mod was last tested with by hand. The weekly run takes the newest one, to find what has changed.
+      VERSION: ${{ github.event_name == 'schedule' && 'latest' || '2.1.358' }}
+      DISABLE_AUTOUPDATER: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s "$VERSION"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: claude --version
+      - run: claude plugin validate .
+      - run: claude plugin test .
