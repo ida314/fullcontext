@@ -1,6 +1,6 @@
+import { sizeOf } from './account.ts'
 import { NAMES, ONE } from './kinds.ts'
 import type { Kind } from './kinds.ts'
-import { sizeOf } from './ledger.ts'
 import type { Item, Part } from './parts.ts'
 import type { Snapshot } from './snapshot.ts'
 import { clock, count, dollars, percent, plural, roughly, shortPath, tokensText } from './words.ts'
@@ -9,7 +9,7 @@ import { clock, count, dollars, percent, plural, roughly, shortPath, tokensText 
 export type Line = {
   text: string
   /** Whose words those are, for where nothing around the row says. */
-  who?: 'You' | 'Claude'
+  who?: 'You' | 'Model'
   kind?: Kind
   figure?: string
   isDim?: boolean
@@ -93,7 +93,7 @@ export function servers(parts: readonly Part[], starts: Starts): (Entry & { tool
 
 /** Files whose text is in the window more than once. */
 export const repeats = (parts: readonly Part[]): Sum[] =>
-  sumBy(parts.filter(one => one.kind === 'output' && one.tool === 'Read' && one.path !== undefined), one => one.path!).filter(read => read.count > 1)
+  sumBy(parts.filter(one => one.kind === 'output' && /^read$/i.test(one.tool ?? '') && one.path !== undefined), one => one.path!).filter(read => read.count > 1)
 
 const SECTION_NOTES: Record<string, string> = {
   Identity: 'fixed', 'Core instructions': 'fixed', Harness: 'fixed', 'Session-specific guidance': 'fixed', 'Context management': 'fixed',
@@ -113,9 +113,9 @@ function saying(one: Part): { text: string; who?: Line['who'] } {
     case 'user':
       return { who: 'You', text: one.preview?.slice(0, 90) || one.label }
     case 'reply':
-      return { who: 'Claude', text: one.preview?.slice(0, 90) ?? '' }
+      return { who: 'Model', text: one.preview?.slice(0, 90) ?? '' }
     case 'thinking':
-      return { text: 'Thinking' }
+      return { text: `Thinking${about}` }
     case 'context':
       return { text: `${one.label}${about}` }
   }
@@ -149,17 +149,17 @@ export function notesOf(kind: Kind, snap: Snapshot, parts: readonly Part[]): Lin
   if (snap.state === 'forecast' && kind !== 'free' && kind !== 'reserve') return [...(kind === 'summary' ? compacted(snap) : []), { text: FORECAST, isDim: true }]
   switch (kind) {
     case 'system':
-      return [{ text: `Built into Claude Code${snap.facts.version === undefined ? '' : ` ${snap.facts.version}`}. Fixed/editable labels are this mod’s own.`, isDim: true }]
+      return parts.some(one => one.items?.some(item => item.note)) ? [] : [{ text: `Built into ${snap.facts.agent ?? 'the agent'}. Fixed/editable labels are Full Context’s own.`, isDim: true }]
     case 'tools': {
       const { length } = entriesOf(parts.filter(one => one.items?.length), snap.starts)
       const waiting = snap.facts.deferredTokens ? `; deferred ones would add ~${count(snap.facts.deferredTokens)} if all were loaded` : ''
-      return length > 0 ? [{ text: `${plural(length, 'definition')} loaded${waiting}`, isDim: true }] : []
+      return [...apartLines(parts), ...(length > 0 ? [{ text: `${plural(length, 'definition')} loaded${waiting}`, isDim: true }] : [])]
     }
     case 'mcp':
-      return servers(parts, snap.starts).map(server => ({
+      return [...apartLines(parts), ...servers(parts, snap.starts).map(server => ({
         figure: `~${count(server.tokens)}`, start: server.start, isRough: server.isRough,
         text: `${server.name} · ${server.tools > 0 ? plural(server.tools, 'tool') : 'instructions only'}`,
-      }))
+      }))]
     case 'skills': {
       const { length } = entriesOf(parts.filter(one => !isLoaded(one)), snap.starts)
       return length > 0 ? [{ text: `${plural(length, 'skill')} listed by name and description`, isDim: true }] : []
@@ -173,16 +173,16 @@ export function notesOf(kind: Kind, snap: Snapshot, parts: readonly Part[]): Lin
       const times = talk.flatMap(one => (one.at === undefined ? [] : [one.at])).sort((a, b) => a - b)
       const total = (list: readonly Part[]) => count(list.reduce((sum, one) => sum + sizeOf(one), 0))
       return [
-        { text: `${plural(talk.length, 'message')} · yours ${total(mine)} tokens, Claude’s ${total(talk.filter(one => one.kind === 'reply'))}${times.length > 0 ? ` · oldest ${clock(times[0]!, snap.now)}, newest ${clock(times.at(-1)!, snap.now)}` : ''}` },
+        { text: `${plural(talk.length, 'message')} · yours ${total(mine)} tokens, the model’s ${total(talk.filter(one => one.kind === 'reply'))}${times.length > 0 ? ` · oldest ${clock(times[0]!, snap.now)}, newest ${clock(times.at(-1)!, snap.now)}` : ''}` },
       ]
     }
     case 'call':
     case 'output':
       return [{ text: `By tool: ${sumBy(parts, one => one.tool ?? one.label).map(tool => `${tool.name} ${count(tool.tokens)} (${tool.count})`).join(', ')}` }]
     case 'thinking':
-      return [{ text: `${plural(parts.length, 'block')}; only the size is recorded, not the text`, isDim: true }]
+      return [{ text: `${plural(parts.length, 'block')}${parts.some(one => one.preview) ? '' : '; only the size is recorded, not the text'}`, isDim: true }]
     case 'unknown':
-      return [{ text: 'Sent, but no transcript row matches it. Its place and size are known, its content is not.' }]
+      return [{ text: 'Sent, but nothing recorded matches it. Its place and size are known, its content is not.' }]
     case 'free':
       return freeLines(snap)
     case 'reserve':
@@ -191,6 +191,9 @@ export function notesOf(kind: Kind, snap: Snapshot, parts: readonly Part[]): Lin
   return []
 }
 
+const apartLines = (parts: readonly Part[]): Line[] =>
+  parts.some(one => one.isApart) ? [{ text: 'The request lists its tools apart from the messages, so their place among them is not known.', isDim: true }] : []
+
 /** `parts` one by one, or by what they hold. */
 function listOf(kind: Kind, snap: Snapshot, parts: readonly Part[]): Line[] {
   if (snap.state === 'forecast') return []
@@ -198,10 +201,10 @@ function listOf(kind: Kind, snap: Snapshot, parts: readonly Part[]): Line[] {
   const whole = (one: Part, text: string): Line => ({ figure: tokensText(sizeOf(one), one.isExact), text, start: starts.get(one) })
   switch (kind) {
     case 'system':
-      return rows(entriesOf(parts, starts), entry => `${entry.name} · ${sectionNote(entry.name)}`)
+      return rows(entriesOf(parts, starts), entry => `${entry.name} · ${entry.note ?? sectionNote(entry.name)}`)
     case 'tools':
       return [
-        ...rows(entriesOf(parts.filter(one => one.items?.length), starts), entry => `${entry.name}${entry.note === 'built-in' ? '' : ` · ${entry.note}`}`),
+        ...rows(entriesOf(parts.filter(one => one.items?.length), starts), entry => `${entry.name}${entry.note === undefined || entry.note === 'built-in' ? '' : ` · ${entry.note}`}`),
         ...parts.filter(one => !one.items?.length).map(one => whole(one, `${one.label}: not in the window until a search loads them`)),
       ]
     case 'mcp':
@@ -251,7 +254,7 @@ function nickname(one: Part): string {
   return name.length > 30 ? `${name.slice(0, 29).trimEnd()}…` : name
 }
 
-export const FORECAST = 'Not sent yet: sizes are /context’s estimates, and the order is known after the next reply.'
+export const FORECAST = 'Not sent yet: sizes are estimates, and the order is known after the next reply.'
 
 /** What the last compaction did. */
 function compacted({ compaction: done, now }: Snapshot): Line[] {
@@ -259,8 +262,9 @@ function compacted({ compaction: done, now }: Snapshot): Line[] {
   const change = done.before !== undefined && done.after !== undefined ? `${count(done.before)} → ${count(done.after)} tokens, ${count(done.before - done.after)} removed` : 'Size before and after not recorded'
   return [
     { text: `${change} · ${done.trigger}${done.at === undefined ? '' : ` · ${clock(done.at, now)}`}` },
-    { text: `Kept as they were: ${plural(done.kept, 'recent message')}${done.earlier > 0 ? `, ${plural(done.earlier, 'earlier message')} word for word` : ''}` },
+    ...(done.kept === undefined ? [] : [{ text: `Kept as they were: ${plural(done.kept, 'recent message')}${done.earlier > 0 ? `, ${plural(done.earlier, 'earlier message')} word for word` : ''}` }]),
     ...(done.headings.length > 0 ? [{ text: `Summary covers: ${done.headings.join(', ')}` }] : []),
+    ...(done.hasNewest ? [{ text: 'With it go the newest messages from before, once more as text' }] : []),
   ]
 }
 
@@ -275,7 +279,8 @@ export function costSoFar(snap: Snapshot, stretches: readonly { part: Part; toke
     if (whole === undefined) return undefined
     total += (whole * tokens) / sizeOf(part)
   }
-  return total > 0 ? total : undefined
+  // What a free model was sent has cost nothing; what was not sent yet has no cost.
+  return total > 0 || stretches.some(({ part }) => Object.keys(part.spend).length > 0) ? total : undefined
 }
 
 /** The first line of a card, of a pane or of a section: what it is, its size and its price, which is the last to give way to `width`. */

@@ -60,7 +60,7 @@ describe('a segment', () => {
     expect(said.get('Your message')).toBe('thanks')
     expect(said.get('Bash output')).toBe('a.txt\n'.repeat(400).trim())
     expect(said.get('Call Bash')).toBe('command: ls\ndescription: List files')
-    expect(said.get('Claude’s reply')).toBe('You are welcome.')
+    expect(said.get('The model’s reply')).toBe('You are welcome.')
   })
 
   test('is found again as the window grows, and is gone once a compaction took it', async () => {

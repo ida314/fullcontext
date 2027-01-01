@@ -1,5 +1,8 @@
 export const count = (tokens: number): string => Math.round(tokens).toLocaleString('en-US')
 
+/** Where something begins, counted from 1. What is set apart begins before that, and its place is not known. */
+export const startText = (start: number, isRough = false): string => (start < 1 ? '–' : `${isRough ? '~' : ''}${count(start)}`)
+
 /** `~` marks a share of an exact total, or a plain estimate. */
 export const tokensText = (tokens: number, isExact: boolean): string => `${isExact ? '' : '~'}${count(tokens)}`
 
@@ -30,6 +33,9 @@ export function clock(at: number, now: number): string {
 /** `2026-12-31` → `Dec 31` */
 export const dayName = (table: { day: string } | undefined): string =>
   table === undefined ? '' : new Date(`${table.day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+/** Whose prices a table holds, and of which day: `API list prices, Dec 31`. */
+export const pricedBy = (table: { day: string; source?: string } | undefined): string => table?.source ?? `API list prices, ${dayName(table)}`
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 

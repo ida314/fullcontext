@@ -1,7 +1,7 @@
 /** US dollars per million tokens. */
 export type Rates = { input: number; write5m: number; write1h: number; read: number; output: number }
 export type ModelPrice = {
-  /** `opus 5.6`: the family and version a model id is matched on. */
+  /** `opus 5.6`: the family and version a model id is matched on. Another source's prices go by the whole id. */
   key: string
   name: string
   rates: Rates
@@ -14,6 +14,8 @@ export type PriceTable = {
   /** The day the page was read, `2026-12-31`. */
   day: string
   models: ModelPrice[]
+  /** Whose prices these are, where they are not the API's own list. */
+  source?: string
 }
 
 export const PRICING_URL = 'https://platform.claude.com/docs/en/about-claude/pricing.md'
@@ -136,7 +138,7 @@ export type Billing = { model: string; isFast: boolean; isUsOnly: boolean; promp
 /** The rates one request was billed at, or undefined for a model with no listed price. */
 export function ratesFor(table: PriceTable | undefined, billing: Billing): Rates | undefined {
   const key = modelKey(billing.model)
-  const model = key === undefined ? undefined : table?.models.find(one => one.key === key)
+  const model = table?.models.find(one => one.key === billing.model) ?? table?.models.find(one => one.key === key)
   if (model === undefined) return undefined
   let rates = model.long && billing.promptTokens > model.long.over ? model.long.rates : model.rates
   if (billing.isFast) {

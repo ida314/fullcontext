@@ -58,8 +58,8 @@ describe('the ledger', () => {
     expect([snap.state, snap.cost.last, snap.parts.at(-1)?.kind, snap.parts.at(-1)?.isExact]).toEqual(['ready', undefined, 'user', false])
     expect(neat(snap.cost.session!)).toBe(neat(((3_000 + 1_270) * 8 + 10 * 4 + 3_000 * 0.2 + (60 + 12) * 20) / 1e6))
     const cards = cardsFor(snap, layOut(snap.parts, FACTS.window, FACTS.threshold, 76), 13, 100)
-    const costs = cards.flatMap(card => card.lines.map(line => line.text)).filter(line => /No reply yet|No price/.test(line))
-    expect(costs[0]).toMatch(/^No reply yet · \$[\d.]+ to re-cache · above: this session so far/)
+    const costs = cards.flatMap(card => card.lines.map(line => line.text)).filter(line => /not counted yet|No price/.test(line))
+    expect(costs[0]).toMatch(/^Last request not counted yet · \$[\d.]+ to re-cache · above: this session so far/)
     expect(costs.some(line => line.startsWith('No price'))).toBe(false)
   })
 

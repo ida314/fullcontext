@@ -1,5 +1,5 @@
-import type { Request } from './ledger.ts'
-import { sizeOf } from './ledger.ts'
+import { sizeOf } from './account.ts'
+import type { Request } from './account.ts'
 import type { Part, Spend } from './parts.ts'
 import { ratesFor } from './pricing.ts'
 import type { Billing, PriceTable, Rates } from './pricing.ts'
@@ -68,7 +68,7 @@ export const requestCost = (request: Request | undefined, table: PriceTable | un
 }
 
 /**
- * How far Claude Code's figures are from these prices, by the ratio of the two
+ * How far the agent's own figures are from these prices, by the ratio of the two
  * for each of the last steps. Other requests only ever add to its side, so one
  * step that agrees clears the prices, and where none does the lowest tells most.
  */

@@ -14,10 +14,10 @@ const UNREADABLE = '(The transcript no longer has this text.)'
 /** What `sources` hold, by `idOf`, read from their rows of the transcript. */
 export async function readTexts(sources: readonly Source[], read: ReadBytes): Promise<Map<string, string>> {
   const rows = new Map<number, Source[]>()
-  for (const source of sources) rows.set(source.at, [...(rows.get(source.at) ?? []), source])
+  for (const source of sources) rows.set(Number(source.at), [...(rows.get(Number(source.at)) ?? []), source])
   const texts = new Map<string, string>()
-  await Promise.all([...rows.values()].map(async wanted => {
-    const { at, size } = wanted[0]!
+  await Promise.all([...rows].map(async ([at, wanted]) => {
+    const { size } = wanted[0]!
     let bytes = new Uint8Array()
     for (let done = 0; done < size; done += CHUNK) bytes = join(bytes, await read(at + done, Math.min(CHUNK, size - done)))
     const row = parseRow(bytes)
@@ -33,7 +33,7 @@ const blockIn = (row: Row, { list, index }: Source): Block | undefined =>
   (list === 'tools' ? row.shape?.tools : blocksOf(list === 'system' ? row.shape?.system : row.message?.content))?.[index]
 
 /** A block's text as it was sent, or laid out to be read where what was sent is data. */
-function textIn(block: Block, { list, from, to }: Source): string {
+export function textIn(block: Block, { list, from, to }: Pick<Source, 'list' | 'from' | 'to'>): string {
   if (list === 'tools') return definition(block)
   switch (block.type) {
     case 'text':

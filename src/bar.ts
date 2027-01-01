@@ -1,9 +1,12 @@
+import { apartOf, sizeOf } from './account.ts'
 import { isSetup } from './kinds.ts'
 import type { Kind } from './kinds.ts'
-import { sizeOf } from './ledger.ts'
 import type { Part } from './parts.ts'
 
-/** A part, or the piece of one, that lies in a cell; `start` counts tokens from the window's first. */
+/**
+ * A part, or the piece of one, that lies in a cell. `start` counts tokens from
+ * the first whose place is known; those set apart lie before it, below zero.
+ */
 export type Slice = { part: Part; start: number; tokens: number }
 
 export type Cell = {
@@ -12,10 +15,11 @@ export type Cell = {
   slices: Slice[]
 }
 
-/** Neighboring cells that show the same thing, and so light up, explain themselves and open as one. */
+/** Neighboring cells that show the same thing, and so light up, explain themselves and open as one; `first` counts columns. */
 export type Group = { first: number; count: number; cell: Cell }
 
 export type Bar = {
+  /** One for each column, but for the empty one after what is set apart. */
   cells: Cell[]
   groups: Group[]
   /** Tokens one cell stands for, where no minimum stretches it. */
@@ -29,17 +33,39 @@ type Span = { kind: Kind; slices: Slice[]; tokens: number; least: number }
 const SHOWN_FROM = 100
 
 /**
- * Lays the window out over `width` cells, first token at the left.
- *
- * Each block of setup text gets at least one cell where it lies; the
- * conversation between them, the free space and the reserve share the rest in
- * proportion. The cells always add up to `width`.
+ * Lays the window out over `width` columns, first token at the left. What is
+ * set apart comes before it, with an empty column in between.
  */
 export function layOut(parts: readonly Part[], window: number, threshold: number | undefined, width: number): Bar {
+  const apart = parts.filter(one => one.isApart)
+  const size = apartOf(parts)
+  if (size === 0 || width < 3) return fill(parts, 0, window, threshold, width)
+  const blocks = apart.filter((one, index) => one.kind !== apart[index - 1]?.kind).length
+  const count = Math.min(width - 2, Math.max(blocks, Math.round((size * (width - 1)) / Math.max(window, size))))
+  const left = fill(apart, -size, size, undefined, count, count)
+  const right = fill(parts.filter(one => !one.isApart), 0, window - size, threshold && threshold - size, width - 1 - count)
+  return {
+    cells: [...left.cells, ...right.cells],
+    groups: [...left.groups, ...right.groups.map(group => ({ ...group, first: group.first + count + 1 }))],
+    scale: right.scale,
+    used: size + right.used,
+    window,
+  }
+}
+
+/**
+ * Lays `parts`, whose first token is number `from`, out over `width` cells.
+ *
+ * Each block of setup text gets at least one cell where it lies, as long as
+ * that takes no more than `most`; the conversation between them, the free space
+ * and the reserve share the rest in proportion. The cells always add up to
+ * `width`.
+ */
+function fill(parts: readonly Part[], from: number, window: number, threshold: number | undefined, width: number, most = Math.floor(width / 2)): Bar {
   const spans: Span[] = []
   let used = 0
   for (const one of parts) {
-    const slice: Slice = { part: one, start: used, tokens: sizeOf(one) }
+    const slice: Slice = { part: one, start: from + used, tokens: sizeOf(one) }
     used += slice.tokens
     const kind = isSetup(one.kind) ? one.kind : 'user'
     const last = spans.at(-1)
@@ -56,7 +82,7 @@ export function layOut(parts: readonly Part[], window: number, threshold: number
   // Too narrow for a cell each: stretches of conversation give theirs up first, then the smallest blocks.
   const wanting = spans.filter(span => span.least > 0)
     .sort((a, b) => Number(isSetup(a.kind)) - Number(isSetup(b.kind)) || a.tokens - b.tokens)
-  for (const span of wanting.slice(0, Math.max(0, wanting.length - Math.floor(width / 2)))) span.least = 0
+  for (const span of wanting.slice(0, Math.max(0, wanting.length - most))) span.least = 0
 
   const share = perToken(spans, width)
   const cells: Cell[] = []

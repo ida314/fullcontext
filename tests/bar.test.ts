@@ -25,6 +25,11 @@ describe('the bar', () => {
     }
   })
 
+  test('leaves at least half of itself to the conversation and what is free, however many blocks there are', () => {
+    const many = Array.from({ length: 40 }, (_, index) => block(index % 2 ? 'mcp' : 'tools', 50 + index))
+    for (const width of [10, 30]) expect(kindsOf([...many, block('output', 90_000)], width).filter(isSetup).length).toBe(width / 2)
+  })
+
   test('draws a type wherever it occurs, never gathered', () => {
     const talk = [block('output', 60_000), block('reply', 30_000), block('output', 60_000)]
     expect(kindsOf(talk, 76).filter((kind, i, all) => kind !== all[i - 1])).toEqual(['output', 'reply', 'output', 'free', 'reserve'])

@@ -4,11 +4,14 @@ import { imageTokens, partTokens, readTokens, wroteTokens } from './tokens.ts'
 
 /** Tokens by how they were billed: uncached, 5-minute write, 1-hour write, cache read, output. */
 export type Billed = [plain: number, write5m: number, write1h: number, read: number, output: number]
-/** Billed tokens under each set of rates they were billed at (`Ledger.billingKey`). */
+/** Billed tokens under each set of rates they were billed at (`billingKey`). */
 export type Spend = Record<string, Billed>
 
-/** Where the transcript holds a text: a row, by its bytes; a block in it; and a stretch of that block's text, if not all of it. */
-export type Source = { at: number; size: number; list: 'tools' | 'system' | 'content'; index: number; from?: number; to?: number }
+/**
+ * Where a text is recorded: in a row of the transcript, by its bytes, or in a message, by its id; a block in it; and a
+ * stretch of that block's text, if not all of it. What tools gave back can be a list of its own.
+ */
+export type Source = { at: number | string; size: number; list: 'tools' | 'system' | 'content' | 'results'; index: number; from?: number; to?: number }
 
 export type Item = {
   name: string
@@ -30,6 +33,8 @@ export type Part = {
   size: number
   /** The size is the API's figure, not a share of one. */
   isExact: boolean
+  /** Sent, but nothing tells where among the rest it lies. Such parts come first in a list. */
+  isApart?: true
   spend: Spend
   items?: Item[]
   tool?: string
@@ -76,7 +81,7 @@ export function part(kind: Kind, label: string, est: number, more: Partial<Part>
   return { kind, label, est: Math.max(1, est), size: 0, isExact: false, spend: {}, ...more }
 }
 
-/** Tells parts made from one block where the transcript holds that block. */
+/** Tells parts made from one block where that block is recorded. */
 export function locate(parts: readonly Part[], block: Source): void {
   for (const one of parts) {
     one.source = { ...block, ...one.source }
@@ -103,7 +108,7 @@ const noteName = (type: string): string =>
   NOTE_NAMES[type] ?? oneLine(type.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), 40)
 
 /** Cuts `text`, which starts at `base` in its block, at each heading found in order: one item per name, and one for what comes first. */
-function itemsAt(text: string, base: number, heads: { name: string; head: string; note?: string }[]): Item[] {
+export function itemsAt(text: string, base: number, heads: { name: string; head: string; note?: string }[]): Item[] {
   const marks: { name: string; start: number; note?: string }[] = []
   let from = 0
   for (const { name, head, note } of heads) {
@@ -125,7 +130,7 @@ function itemsAt(text: string, base: number, heads: { name: string; head: string
 }
 
 /** A part with one named item goes by its name. */
-const nameOr = (items: readonly Item[], label: string): string => {
+export const nameOr = (items: readonly Item[], label: string): string => {
   const named = items.filter(item => !item.isOpening)
   return named.length === 1 ? named[0]!.name : label
 }
@@ -220,7 +225,7 @@ export const injectedParts = (text: string, notes: readonly Note[], { at, turn }
   takeApart(text, notes, { at, turn }, (words, from) => {
     const inner = words.replace(OPEN, '').replace(CLOSE, '').trim()
     const known = OPENINGS.find(({ opens }) => opens.test(inner))
-    if (known === undefined) return part('context', 'Note from Claude Code', partTokens(inner), { preview: oneLine(inner), at, turn })
+    if (known === undefined) return part('context', 'Note from the agent', partTokens(inner), { preview: oneLine(inner), at, turn })
     const items = known.head && itemsAt(inner, from + words.indexOf(inner), [...inner.matchAll(known.head)].map(([head, name, about]) => ({ name: name!, head, note: about && scopeOf(about) })))
     return part(known.kind, known.kind === 'memory' ? nameOr(items ?? [], known.label) : known.label, partTokens(inner), { items, at, turn })
   })
@@ -254,7 +259,7 @@ export function userTextPart(text: string, facts: RowFacts): Part {
   if (/^<(local-command|bash-)/.test(text)) return part('context', 'Command output', est, { ...more, preview: oneLine(text.replace(/<[^>]*>/g, ' ')) })
   if (text.startsWith('[Request interrupted')) return part('context', 'Interruption note', est, more)
   if (text.startsWith('[Image:')) return part('context', 'Image note', est, more)
-  if (facts.isMeta || facts.isMine !== true) return part('context', 'Note from Claude Code', est, { ...more, preview: oneLine(unwrap(text)) })
+  if (facts.isMeta || facts.isMine !== true) return part('context', 'Note from the agent', est, { ...more, preview: oneLine(unwrap(text)) })
   return part('user', 'Message', est, { ...more, preview: oneLine(text.replace(/<\/?pasted_content\b[^>]*>/g, ' ')) })
 }
 
@@ -332,23 +337,30 @@ export function toolTokens(tool: Block): number {
   return partTokens(JSON.stringify(sent)) * 0.945 + 28
 }
 
-/** Tool definitions in the order sent, one part per run of built-in tools or of one server's. */
-export function toolParts(tools: readonly Block[]): Part[] {
+/** The server a tool belongs to and its own name there. Those of no server are built in, where that is known. */
+export type Owner = { server?: string; name: string; note?: string }
+
+const ownerOf = (name: string): Owner => {
+  const server = serverOf(name)
+  return server === undefined ? { name, note: 'built-in' } : { server, name: name.slice(server.length + 7) }
+}
+
+/** Tool definitions in the order sent, one part per run of tools of no server, or of one server's. */
+export function toolParts(tools: readonly Block[], ownerBy: (name: string) => Owner = ownerOf, others = 'Built-in tools'): Part[] {
   const parts: Part[] = []
   let last: string | undefined
   for (const [index, tool] of tools.entries()) {
     // Sent, but outside the prompt until the model searches for it.
     if (tool.defer_loading === true) continue
-    const name = String(tool.name ?? tool.type ?? 'tool')
-    const server = serverOf(name)
+    const { server, name, note = server } = ownerBy(String(tool.name ?? tool.type ?? 'tool'))
     const owner = server ?? ''
     const est = toolTokens(tool)
-    const item: Item = { name: server === undefined ? name : name.slice(server.length + 7), est, note: server ?? 'built-in', source: { index } }
+    const item: Item = { name, est, ...(note !== undefined && { note }), source: { index } }
     const run = parts.at(-1)
     if (run && last === owner) {
       run.items!.push(item)
       run.est += est
-    } else parts.push(part(server === undefined ? 'tools' : 'mcp', server ?? 'Built-in tools', est, { items: [item] }))
+    } else parts.push(part(server === undefined ? 'tools' : 'mcp', server ?? others, est, { items: [item] }))
     last = owner
   }
   return parts
