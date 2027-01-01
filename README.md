@@ -1,45 +1,35 @@
 # Full Context
 
-**Visualize the context window of your TUI agents while you work.**
+[![Checks](https://github.com/ida314/fullcontext/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/ida314/fullcontext/actions/workflows/checks.yml)
+[![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fida314%2Ffullcontext%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version)](https://github.com/ida314/fullcontext/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Needs Claude Code 2.1.287 or later](https://img.shields.io/badge/Claude_Code-2.1.287%2B-d97757)](#install)
 
-![One row of small colored squares under a coding agent's prompt](assets/bar.png)
+**See what fills your TUI agent's context window, in the order it was sent, and what each piece costs.**
 
-Full Context adds a row of squares under your coding agent's prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it. It runs in Claude Code today: see [Compatibility](#compatibility) for other agents.
+![Recording of Full Context in a TUI agent. The pointer moves along the row of squares under the prompt, and a card gives the size and cost of each part: MCP servers, tools, system prompt, CLAUDE.md, skills, and a file that the agent read. A click on the yellow squares opens a pane that lists every skill. At the end, a card shows the free space and the room left before auto-compact](assets/demo.gif)
 
-- **Point at a square** to see what it holds, how big it is and what it has cost.
-- **Click a square** to enlarge it.
-- **Run `/fullcontext`** to see a more complete view.
+Full Context is a mod for TUI agents, the coding agents that run in your terminal. It adds one row of squares under the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it.
 
+- **Point at a square** to see what it holds, how big it is and what it has cost in this session.
+- **Click a square** to read what is in it: the file, the tool output, the system prompt.
+- **Run `/fullcontext`** to see everything at once, largest first or in order.
 
-<!--
-The video goes here. On github.com, open this file in the editor and drag in an MP4 (H.264, up to 10 MB). GitHub puts a link where you drop it: keep that link on a line of its own under the heading, and delete this note and both comment marks.
-
-## Demo
-
--->
-
-## Compatibility
-
-| Agent | Status | Tested with | Conditions |
-| --- | --- | --- | --- |
-| [Claude Code](https://code.claude.com/docs/en/overview) | ✅ Supported | 2.1.358 on Linux, inside and outside tmux | The one-line install needs 2.1.275 or later. Pointing and clicking need fullscreen mode. |
-| Claude Code on macOS and Windows | ❔ Untested | – | – |
-| Codex CLI | ❌ Not supported | – | – |
-| OpenCode | ❌ Not supported | – | – |
-
-Agents that are not listed are not supported.
+**Supported agents:** Claude Code. See [Compatibility](#compatibility) for where it has been tested.
 
 ## Install
 
 ### Claude Code
 
-Type this at the prompt in Claude Code:
+Type this at the prompt in Claude Code 2.1.287 or later:
 
 ```
 /plugin install fullcontext --marketplace ida314/fullcontext
 ```
 
-Answer `y` to add the marketplace, then press Enter to install it for yourself in every project. The bar appears under the prompt. From a shell, this does the same:
+Answer `y` to add the marketplace, then press Enter to install it for yourself in every project. The bar appears under the prompt.
+
+From a shell, with Claude Code 2.1.292 or later, this does the same:
 
 ```sh
 claude plugin install fullcontext --marketplace ida314/fullcontext
@@ -51,7 +41,29 @@ Pointing and clicking need Claude Code's [fullscreen mode](https://code.claude.c
 
 **To remove it,** run `claude plugin marketplace remove fullcontext`. That removes the mod too.
 
+## In Claude Code, why not just `/context`?
+
+| | `/context` | Full Context |
+| --- | --- | --- |
+| When you see it | When you run it | While you work, under the prompt |
+| Layout | A grid by category | One row, in the order the model got it |
+| Cost of each item | – | What it cost in the last request and so far, and what caching it again would cost |
+| Reading an item | – | Click it to read what was sent |
+
+Keep `/context` for its advice on what to trim, which Full Context does not give.
+
+## Compatibility
+
+| Where | Status |
+| --- | --- |
+| Claude Code in a terminal on Linux | ✅ Tested with 2.1.358, inside and outside tmux |
+| Claude Code in a terminal on macOS and Windows | ❔ Not tested yet. If you try it, [say how it went](https://github.com/ida314/fullcontext/issues) |
+| The Claude desktop app and the VS Code panel | ❌ The bar is not drawn there. An editor's built-in terminal counts as a terminal |
+| Other agents, such as Codex CLI and OpenCode | ❌ Not supported |
+
 ## Reading the bar
+
+![One row of small colored squares under a TUI agent's prompt](assets/bar.png)
 
 The first square holds the first tokens of the last request, and free space comes last. How much each square stands for depends on the window and your terminal: with a 200k window and room for 120 squares, it is about 1,700 tokens. Blocks such as the system prompt always get at least one square, regardless of their size.
 
@@ -113,6 +125,17 @@ Full Context reads the session's transcript on your own disk and sends it nowher
 - Once a day, it fetches Anthropic's public [pricing page](https://platform.claude.com/docs/en/about-claude/pricing). That request says nothing about you or your session.
 - If you press **count exactly** in the full view, Claude Code has the API count your context, as it does for `/context`.
 
+It starts no programs, calls no model and leaves your prompts and tool calls as they are. The only things it saves are the prices and the window sizes it last saw.
+
+In Claude Code, a [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs with your permissions, so check that for yourself before you install it. This lists every event it handles and every call it makes, without running it:
+
+```sh
+git clone https://github.com/ida314/fullcontext
+claude plugin validate ./fullcontext
+```
+
+There are no dependencies and no build step: what is in `hooks/` and `src/` is what runs.
+
 ## Good to know
 
 - It draws in the terminal, for the main conversation. Subagents have windows of their own, which it does not show.
@@ -129,7 +152,7 @@ Full Context depends on the request records in the transcript, and their format 
 
 ## Contributing
 
-Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). If Full Context showed you something about your sessions that you did not know, a star helps other people find it.
 
 ## License
 

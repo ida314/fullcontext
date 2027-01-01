@@ -1,6 +1,6 @@
 {
   "name": "fullcontext",
-  "description": "Full Context, a mod that shows what fills Claude Code's context window",
+  "description": "Full Context, a mod for TUI agents that shows what fills the context window",
   "owner": { "name": "Dylan Dodds" },
   "plugins": [{ "name": "fullcontext", "source": "./" }]
 }
