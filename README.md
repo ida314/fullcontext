@@ -9,7 +9,7 @@
 
 ![Recording of Full Context in a TUI agent. The pointer moves along the row of squares under the prompt, and a card gives the size and cost of each part: MCP servers, tools, system prompt, CLAUDE.md, skills, and a file that the agent read. A click on the yellow squares opens a pane that lists every skill. At the end, a card shows the free space and the room left before auto-compact](assets/demo.gif)
 
-Full Context is a mod for TUI agents, the coding agents that run in your terminal. It adds one row of squares under the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it.
+Full Context is a mod for TUI agents, the coding agents that run in your terminal. It adds one row of squares under the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it. When a session fills up or gets expensive, you can see which file, tool output, skill or MCP server is behind it.
 
 - **Point at a square** to see what it holds, how big it is and what it has cost in this session.
 - **Click a square** to read what is in it: the file, the tool output, the system prompt.
@@ -40,6 +40,18 @@ Pointing and clicking need Claude Code's [fullscreen mode](https://code.claude.c
 **To update it,** type `/plugin marketplace update fullcontext`. Other sessions that are already open get the new version with `/reload-plugins`. To have it updated for you, run `/plugin`, go to **Marketplaces**, select `fullcontext` and turn on auto-update.
 
 **To remove it,** run `claude plugin marketplace remove fullcontext`. That removes the mod too.
+
+## What is using up my context window?
+
+Point at the longest stretches of one color to find out. In the recording above, a real Claude Code session, the window holds:
+
+- **Tool outputs:** about 94,600 tokens. Reading one file took 14,600 of them.
+- **Skills:** about 10,700 tokens, only for the list of 57 installed skills.
+- **`CLAUDE.md` and memory:** about 9,700 tokens.
+- **MCP servers:** about 8,200 tokens.
+- **The rest:** tool definitions, the system prompt and smaller items.
+
+All of it is sent again with every request, at a lower price while the prompt cache is warm. When the cache goes cold, caching that whole window again would cost about $1.26 at API list prices.
 
 ## In Claude Code, why not just `/context`?
 
