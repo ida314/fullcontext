@@ -34,8 +34,18 @@ describe('a segment', () => {
     const { title, pieces, texts } = await open(bar.groups.find(group => group.cell.kind === 'system')!.cell)
     expect(title.text).toBe('System prompt')
     expect(pieces.map(piece => piece.head.text)).toEqual(['Identity', 'Harness', 'Environment'])
-    expect(pieces[1]!.head.figure).toMatch(/^~[\d,]+ tokens · fixed$/)
+    expect(pieces[1]!.head.figure).toMatch(/^~[\d,]+ tokens · \$[\d.]+ · fixed$/)
     expect(texts.join('\n\n')).toBe(SYSTEM.replace(/ +$/gm, ''))
+  })
+
+  test('has prices for its pieces that add up to its own', async () => {
+    const { bar, open } = await windowOf(await session())
+    const price = (figure: string) => Number(/ · <?\$([\d.]+)/.exec(figure)?.[1] ?? NaN)
+    for (const kind of ['system', 'output']) {
+      const { title, pieces } = await open(bar.groups.find(group => group.cell.kind === kind)!.cell)
+      const total = pieces.reduce((sum, { head }) => sum + price(head.figure!), 0)
+      expect(Math.abs(total - price(title.figure!))).toBeLessThan(0.001 * (pieces.length + 1))
+    }
   })
 
   test('holds each definition and file with its source', async () => {

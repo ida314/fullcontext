@@ -1,7 +1,7 @@
 import { blanks, heaviest } from './bar.ts'
 import type { Bar, Cell, Group, Slice } from './bar.ts'
 import { factsOf, ownOf, topOf } from './cards.ts'
-import { inFull, notesOf, sectionNote, spread, titleOf, when } from './detail.ts'
+import { costSoFar, inFull, notesOf, sectionNote, spread, titleOf, when } from './detail.ts'
 import type { Line } from './detail.ts'
 import { oneLine } from './json.ts'
 import { isSetup } from './kinds.ts'
@@ -10,7 +10,7 @@ import { sizeOf } from './ledger.ts'
 import type { Item, Part, Source } from './parts.ts'
 import type { Snapshot } from './snapshot.ts'
 import { idOf } from './texts.ts'
-import { clock, count, plural, shortPath, tokensText } from './words.ts'
+import { clock, count, dollars, plural, shortPath, tokensText } from './words.ts'
 
 /** The squares that were clicked, as shares of the parts they hold: a part's size can change with every answer. */
 export type Chosen = { kind: Kind; name: string; holds: { part: Part; from: number; share: number }[] }
@@ -90,13 +90,17 @@ export function segmentOf(cell: Cell, snap: Snapshot, width: number): Segment {
 }
 
 function piecesOf({ kind, slices }: Cell, snap: Snapshot): Piece[] {
+  const priceOf = (part: Part, tokens: number): string => {
+    const cost = costSoFar(snap, [{ part, tokens }])
+    return cost === undefined ? '' : ` · ${dollars(cost)}`
+  }
   return slices.flatMap(({ part, tokens }, index) => {
     const start = snap.starts.get(part) ?? 1
     // Things too small for a cell of their own keep their color, to tell them from the block they lie by.
     const mark = isSetup(kind) && part.kind === kind ? {} : { kind: part.kind }
     if (part.items?.length && part.items.every(item => isWhole(item.source))) {
       return spread(part, start).map(({ item, tokens }): Piece => {
-        const head = { ...mark, isTitle: true, text: nameOf(part, item), figure: `~${count(tokens)} tokens${noteOf(part, item, snap)}` }
+        const head = { ...mark, isTitle: true, text: nameOf(part, item), figure: `~${count(tokens)} tokens${priceOf(part, tokens)}${noteOf(part, item, snap)}` }
         return { id: idOf(item.source as Source), head, source: item.source as Source }
       })
     }
@@ -106,7 +110,7 @@ function piecesOf({ kind, slices }: Cell, snap: Snapshot): Piece[] {
     const more = [when(part, snap.now), part.status === 'error' ? 'failed' : '', part.cut ?? ''].filter(Boolean).map(fact => ` · ${fact}`).join('')
     const about = part.kind === 'output' && (part.path?.split('/').at(-1) ?? part.preview)
     const text = `${titleOf(part)}${about ? ` · ${about}` : ''}`
-    const head = { kind: part.kind, isTitle: true, text, figure: `${amount}${isCut ? IN_PART : ''}${more}` }
+    const head = { kind: part.kind, isTitle: true, text, figure: `${amount}${isCut ? IN_PART : ''}${priceOf(part, tokens)}${more}` }
     const source = isWhole(part.source) ? part.source : undefined
     return [{
       id: source ? idOf(source) : `part ${index}`, head, source,
