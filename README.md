@@ -5,17 +5,21 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Needs Claude Code 2.1.287 or later](https://img.shields.io/badge/Claude_Code-2.1.287%2B-d97757)](#install)
 
-**See what fills Claude Code's context window, in the order it was sent, and what each piece costs.**
+**See what fills your TUI agent's context window, in the order it was sent, and what each piece costs.**
 
-![Recording of Full Context. The pointer moves along the row of squares under the prompt, and a card gives the size and cost of each part: MCP servers, tools, system prompt, CLAUDE.md, skills, and a file that Claude read. A click on the yellow squares opens a pane that lists every skill. At the end, a card shows the free space and the room left before auto-compact](assets/demo.gif)
+![Recording of Full Context in a TUI agent. The pointer moves along the row of squares under the prompt, and a card gives the size and cost of each part: MCP servers, tools, system prompt, CLAUDE.md, skills, and a file that the agent read. A click on the yellow squares opens a pane that lists every skill. At the end, a card shows the free space and the room left before auto-compact](assets/demo.gif)
 
-Full Context is a [mod](https://code.claude.com/docs/en/plugins/mods/overview) for Claude Code. It adds one row of squares under the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it.
+Full Context is a mod for TUI agents, the coding agents that run in your terminal. It adds one row of squares under the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it.
 
 - **Point at a square** to see what it holds, how big it is and what it has cost in this session.
 - **Click a square** to read what is in it: the file, the tool output, the system prompt.
 - **Run `/fullcontext`** to see everything at once, largest first or in order.
 
+**Supported agents:** Claude Code. See [Compatibility](#compatibility) for where it has been tested.
+
 ## Install
+
+### Claude Code
 
 Type this at the prompt in Claude Code 2.1.287 or later:
 
@@ -37,7 +41,7 @@ Pointing and clicking need Claude Code's [fullscreen mode](https://code.claude.c
 
 **To remove it,** run `claude plugin marketplace remove fullcontext`. That removes the mod too.
 
-## Why not just `/context`?
+## In Claude Code, why not just `/context`?
 
 | | `/context` | Full Context |
 | --- | --- | --- |
@@ -59,7 +63,7 @@ Keep `/context` for its advice on what to trim, which Full Context does not give
 
 ## Reading the bar
 
-![One row of small colored squares under Claude Code's prompt](assets/bar.png)
+![One row of small colored squares under a TUI agent's prompt](assets/bar.png)
 
 The first square holds the first tokens of the last request, and free space comes last. How much each square stands for depends on the window and your terminal: with a 200k window and room for 120 squares, it is about 1,700 tokens. Blocks such as the system prompt always get at least one square, regardless of their size.
 
@@ -123,7 +127,7 @@ Full Context reads the session's transcript on your own disk and sends it nowher
 
 It starts no programs, calls no model and leaves your prompts and tool calls as they are. The only things it saves are the prices and the window sizes it last saw.
 
-A mod runs with your permissions, so check that for yourself before you install it. This lists every event it handles and every call it makes, without running it:
+In Claude Code, a [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs with your permissions, so check that for yourself before you install it. This lists every event it handles and every call it makes, without running it:
 
 ```sh
 git clone https://github.com/ida314/fullcontext
