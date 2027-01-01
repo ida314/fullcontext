@@ -24,21 +24,21 @@ describe('the first line', () => {
   }
 
   test('names the segment, its size, its share and its price', () => {
-    expect(line(100)).toBe('■ Tool definitions  ~12,241 tokens · 1.2% of window · $0.044 (est. API cost)')
+    expect(line(100)).toBe('■ Tool definitions  ~12,241 tokens · 1.2% of window · ~$0.044 session')
   })
 
   test('gives up words before the price, and never the price', () => {
-    expect(line(70)).toBe('■ Tool definitions  ~12,241 tokens · 1.2% · $0.044 (est. API cost)')
-    expect(line(60)).toBe('■ Tool defi…  ~12,241 tokens · 1.2% · $0.044 (est. API cost)')
-    expect(line(56)).toBe('■ Tool definit…  ~12,241 tokens · $0.044 (est. API cost)')
-    for (let width = 51; width < 100; width++) expect(line(width).length <= width && line(width).endsWith('$0.044 (est. API cost)')).toBe(true)
+    expect(line(63)).toBe('■ Tool definitions  ~12,241 tokens · 1.2% · ~$0.044 session')
+    expect(line(53)).toBe('■ Tool defi…  ~12,241 tokens · 1.2% · ~$0.044 session')
+    expect(line(49)).toBe('■ Tool definit…  ~12,241 tokens · ~$0.044 session')
+    for (let width = 44; width < 100; width++) expect(line(width).length <= width && line(width).endsWith('~$0.044 session')).toBe(true)
   })
 
   test('has no price where there is none', async () => {
     expect(headline('free', 'Free space', '692,000', 692_000, 1_000_000, undefined, 90).figure).toBe('692,000 tokens · 69.2% of window')
     const snap = await snapshot()
     const cards = cardsFor(snap, layOut(snap.parts, FACTS.window, FACTS.threshold, 76), 13, 100)
-    for (const { kind, lines } of cards) expect(/\(est\. API cost\)$/.test(lines[0]!.figure!)).toBe(kind !== 'free' && kind !== 'reserve')
+    for (const { kind, lines } of cards) expect(/(?:~|<)\$[\d.]+ session$/.test(lines[0]!.figure!)).toBe(kind !== 'free' && kind !== 'reserve')
     expect(cards.some(card => card.lines.some(line => /order sent/.test(line.text)))).toBe(false)
   })
 })
@@ -59,7 +59,7 @@ describe('the list by type', () => {
 
   test('has prices that add up to what the content of the window has cost', async () => {
     const snap = await snapshot()
-    const price = (figure: string) => Number(/\$([\d.]+) \(est/.exec(figure)?.[1] ?? NaN)
+    const price = (figure: string) => Number(/\$([\d.]+) session/.exec(figure)?.[1] ?? NaN)
     const total = byType(snap, undefined, 120).reduce((sum, { head }) => sum + price(head.figure!), 0)
     expect(Math.abs(total - (snap.cost.session! - snap.cost.gone!))).toBeLessThan(0.005)
   })

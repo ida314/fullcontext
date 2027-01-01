@@ -3,7 +3,7 @@ import type { Kind } from './kinds.ts'
 import { sizeOf } from './ledger.ts'
 import type { Item, Part } from './parts.ts'
 import type { Snapshot } from './snapshot.ts'
-import { clock, count, dollars, percent, plural, roughly, shortPath, tokensText } from './words.ts'
+import { clock, count, percent, plural, roughly, shortPath, tokensText } from './words.ts'
 
 /** One row of a card or of the pane. A row with a `kind` opens with its colored square. */
 export type Line = {
@@ -281,7 +281,7 @@ export function costSoFar(snap: Snapshot, stretches: readonly { part: Part; toke
 /** The first line of a card, of a pane or of a section: what it is, its size and its price, which is the last to give way to `width`. */
 export function headline(kind: Kind, name: string, size: string, tokens: number, window: number, cost: number | undefined, width: number): Line {
   const share = percent(tokens, window)
-  const price = cost === undefined ? '' : ` · ${dollars(cost)} (est. API cost)`
+  const price = cost === undefined ? '' : ` · ${roughly(cost)} session`
   // A square and a space open the line, and two spaces part the name from the figures.
   const room = width - 4
   const [full, short, least] = [`${size} tokens · ${share} of window${price}`, `${size} tokens · ${share}${price}`, `${size} tokens${price}`]
