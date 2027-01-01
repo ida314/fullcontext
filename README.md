@@ -1,5 +1,3 @@
-![One row of small colored squares under Claude Code's prompt](assets/bar.png)
-
 # Full Context
 
 [![Checks](https://github.com/ida314/fullcontext/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/ida314/fullcontext/actions/workflows/checks.yml)
@@ -60,6 +58,8 @@ Keep `/context` for its advice on what to trim, which Full Context does not give
 | Other agents, such as Codex CLI and OpenCode | ❌ Not supported |
 
 ## Reading the bar
+
+![One row of small colored squares under Claude Code's prompt](assets/bar.png)
 
 The first square holds the first tokens of the last request, and free space comes last. How much each square stands for depends on the window and your terminal: with a 200k window and room for 120 squares, it is about 1,700 tokens. Blocks such as the system prompt always get at least one square, regardless of their size.
 
