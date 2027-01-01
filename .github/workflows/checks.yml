@@ -44,5 +44,8 @@ jobs:
       - name: Get the types of what opencode and Node supply
         run: npm install --no-save --no-package-lock --ignore-scripts typescript@5 @types/node@22 "@opencode/plugin@$OPENCODE" @opentui/core@0.9 @opentui/solid@0.9 solid-js@1.9
       - run: npx tsc -p opencode
-      - name: Compare the versions of the two plugins
-        run: test "$(jq -r .version .claude-plugin/plugin.json package.json | sort -u | wc -l)" = 1
+      - run: npx tsc -p codex
+      - name: Start the footer for Codex
+        run: echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node codex/server.ts | grep '"statusline"'
+      - name: Compare the versions of the three plugins
+        run: test "$(jq -r .version .claude-plugin/plugin.json .codex-plugin/plugin.json package.json | sort -u | wc -l)" = 1

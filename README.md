@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Needs Claude Code 2.1.287 or later](https://img.shields.io/badge/Claude_Code-2.1.287%2B-d97757)](#claude-code)
 [![Needs opencode 2.5.1 or later](https://img.shields.io/badge/opencode-2.5.1%2B-6b7280)](#opencode)
+[![Needs Codex CLI 0.178.0 or later](https://img.shields.io/badge/Codex_CLI-0.178.0%2B-0f766e)](#codex-cli)
 
 **See what fills your TUI agent's context window, in the order it was sent, and what each piece costs.**
 
@@ -16,7 +17,7 @@ Full Context is a mod for TUI agents, the coding agents that run in your termina
 - **Click a square** to read what is in it: the file, the tool output, the system prompt.
 - **Run `/fullcontext`** to see everything at once, largest first or in order.
 
-**Supported agents:** Claude Code and [opencode](https://opencode.ai). See [Compatibility](#compatibility) for what opencode lacks and where each has been tested.
+**Supported agents:** Claude Code, [opencode](https://opencode.ai) and [Codex CLI](https://github.com/openai/codex), where it is the bar alone. See [Compatibility](#compatibility) for what each of them lacks and where it has been tested.
 
 ## Install
 
@@ -55,6 +56,21 @@ Then start opencode again. The bar appears above the prompt. In a session from b
 
 **To update it,** run `opencode plugin update github:ida314/fullcontext`. **To remove it,** run `opencode plugin remove github:ida314/fullcontext`. After either, run `opencode service restart` and start opencode again.
 
+### Codex CLI
+
+Run this in a shell, with Codex 0.178.0 or later and [Node.js](https://nodejs.org) 22.18 or later:
+
+```sh
+codex plugin marketplace add ida314/fullcontext
+codex plugin add fullcontext@fullcontext
+```
+
+Then type `/statusline` in Codex, select **Choose a status line provider** and then **Full Context**. The bar takes the place of Codex's footer, so a second line shows what that has by default: the model, the folder and the thread's name. If it says "Status line unavailable" instead, check the version with `node --version`.
+
+**To update it,** run `codex plugin marketplace upgrade fullcontext` and start Codex again.
+
+**To remove it,** select **Default status line** in the same list. Then run `codex plugin remove fullcontext@fullcontext` and `codex plugin marketplace remove fullcontext`.
+
 ## What is using up my context window?
 
 Point at the longest stretches of one color to find out. In the recording above, a real Claude Code session, the window holds:
@@ -84,7 +100,8 @@ Keep `/context` for its advice on what to trim, which Full Context does not give
 | --- | --- | --- |
 | Claude Code in a terminal on Linux | ✅ Tested with 2.1.358, inside and outside tmux | – |
 | opencode in a terminal on Linux | ✅ Tested with 2.5.1 and 2.7.0, inside tmux | No `c` (count exactly). No bar in `opencode mini`, which loads no plugins. On most models other than Claude, the position of the tools is not known |
-| Either of them in a terminal on macOS and Windows | ❔ Not tested yet. If you try it, [say how it went](https://github.com/ida314/fullcontext/issues) | |
+| Codex CLI in a terminal on Linux | ✅ Tested with 0.178.0 and 0.180.0, inside tmux | The bar only, so no hover cards, no clicking, no `/fullcontext`, no costs and no `c`. Always 60 squares, whatever the terminal's width. On GPT-5.5, the position of the tools is not known |
+| Any of them in a terminal on macOS and Windows | ❔ Not tested yet. If you try it, [say how it went](https://github.com/ida314/fullcontext/issues) | |
 | The Claude desktop app and the VS Code panel | ❌ The bar is not drawn there. An editor's built-in terminal counts as a terminal | |
 | Other agents | ❌ Not supported | |
 
@@ -153,9 +170,14 @@ In opencode:
 - **Sizes:** the total of each request is the provider's own count, as opencode reports it. Splits are estimates, as above.
 - **Costs:** they come from the prices opencode has for your model, so a free model shows $0. They start with the first request after you install Full Context.
 
+In Codex CLI:
+
+- **Order:** Codex records the instructions, tools and messages of each session in a file, as it sends them. Full Context reads that, follows compactions, forks and steps back to an earlier message, and cuts long outputs where Codex cuts them.
+- **Sizes:** the total next to the bar is the count that Codex reports. With a `~`, it includes an estimate of what was added since.
+
 ## What leaves your machine
 
-Full Context reads your session on your own computer and sends it nowhere. In opencode, it makes no requests over the internet. In Claude Code, it makes two kinds:
+Full Context reads your session on your own computer and sends it nowhere. In opencode and Codex, it makes no requests over the internet. In Claude Code, it makes two kinds:
 
 - Once a day, it fetches Anthropic's public [pricing page](https://platform.claude.com/docs/en/about-claude/pricing). That request says nothing about you or your session.
 - If you press **count exactly** in the full view, Claude Code has the API count your context, as it does for `/context`.
@@ -164,6 +186,7 @@ It starts no programs, calls no model and leaves your prompts and tool calls as 
 
 - **Claude Code:** the prices and the window sizes it last saw.
 - **opencode:** what each request held, as sizes, names and message ids, with the instructions, tool definitions and notes that opencode or a plugin added. What you and the model wrote is not copied. All of it is in opencode's own storage and is deleted 30 days after the session's last request. If you remove Full Context before that, it stays there.
+- **Codex CLI:** nothing.
 
 It runs with your permissions, so check that for yourself before you install it. For the [mod](https://code.claude.com/docs/en/plugins/mods/overview) in Claude Code, this lists every event it handles and every call it makes, without running it:
 
@@ -172,7 +195,7 @@ git clone https://github.com/ida314/fullcontext
 claude plugin validate ./fullcontext
 ```
 
-There are no dependencies and no build step: what is in `hooks/`, `opencode/` and `src/` is what runs.
+There are no dependencies and no build step: what is in `hooks/`, `opencode/`, `codex/` and `src/` is what runs.
 
 ## Good to know
 
@@ -190,6 +213,14 @@ In opencode:
 
 - A card floats over the conversation, above the bar. A click opens the pane beside the conversation, and the prompt keeps the keys.
 - The session of a subagent has a bar of its own.
+
+In Codex CLI:
+
+- While you look at a subagent, the bar shows the subagent's window.
+- Codex starts a small Node.js program for each open session, which takes about 60 MB of memory.
+- In terminals narrower than 80 columns, the totals go below the bar, and the last squares are left out if they do not fit.
+- The auto-compact reserve begins where Codex compacts by default. If you set `model_auto_compact_token_limit` yourself, the bar does not know about it.
+- On GPT-5.6 and GPT-5.5, Codex adds about 200 tokens of advice on plugins to the window as soon as you have any plugin. On GPT-6, it adds nothing.
 
 ### If the bar says "order unavailable"
 
