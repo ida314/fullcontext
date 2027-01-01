@@ -28,7 +28,7 @@ export const live: { snapshot?: Snapshot; recount?: Recount; isCounting: boolean
 const heard: Heard[] = []
 let ledger = new Ledger(heard)
 let follower: Follower | undefined
-let facts: Facts = { window: 0, skillSources: {}, forecast: [] }
+let facts: Facts = { window: 0, totalsBy: '/context', skillSources: {}, forecast: [] }
 let prices: PriceTable = SHIPPED
 let breakdownOf = ''
 let shown = ''
@@ -204,7 +204,7 @@ async function readFacts($: EngineInterface): Promise<void> {
     window: breakdown.rawMaxTokens, threshold: breakdown.autoCompactThreshold ?? (buffer ? breakdown.rawMaxTokens - buffer : undefined),
   })
   facts = {
-    ...facts, version, window: limits?.window ?? usage.context.window, threshold: limits?.threshold,
+    ...facts, agent: `Claude Code ${version}`, window: limits?.window ?? usage.context.window, threshold: limits?.threshold,
     deferredTokens: rows.filter(row => row.kind === 'deferred').reduce((total, row) => total + row.tokens, 0),
     forecast: rows.flatMap(row => {
       const kind = row.kind === 'used' ? KIND_OF[row.id ?? ''] : undefined

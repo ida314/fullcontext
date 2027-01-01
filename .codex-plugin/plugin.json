@@ -1,0 +1,15 @@
+{
+  "name": "fullcontext",
+  "version": "1.0.0",
+  "description": "A color-coded bar in the footer that maps what fills the context window, in the order it was sent.",
+  "author": { "name": "Dylan Dodds", "url": "https://github.com/ida314" },
+  "homepage": "https://github.com/ida314/fullcontext",
+  "repository": "https://github.com/ida314/fullcontext",
+  "license": "MIT",
+  "keywords": ["context-window", "context", "tokens", "status-line"],
+  "interface": { "displayName": "Full Context", "shortDescription": "See what fills the context window", "category": "Developer Tools" },
+  "hooks": {},
+  "mcpServers": {
+    "fullcontext": { "command": "node", "args": ["codex/server.ts"], "cwd": ".", "env_vars": ["CODEX_HOME"] }
+  }
+}

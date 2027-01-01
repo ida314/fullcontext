@@ -1,6 +1,6 @@
+import { apartOf, kindTotals, sizeOf } from './account.ts'
+import type { Account, Compaction, Request } from './account.ts'
 import type { Kind } from './kinds.ts'
-import { billingKey, kindTotals, sizeOf } from './ledger.ts'
-import type { Compaction, Ledger, Request } from './ledger.ts'
 import { costOf, lastCosts, ratesOf, requestCost } from './money.ts'
 import { part } from './parts.ts'
 import type { Part } from './parts.ts'
@@ -8,19 +8,25 @@ import type { PriceTable } from './pricing.ts'
 
 export type Cache = { isWarm: boolean; expiresAt?: number; ttl: '5m' | '1h'; recacheTokens?: number }
 
-/** What Claude Code itself says about the session. */
+/** So much of a kind is to come; `isApart` where its place will not be known. */
+export type Forecast = { kind: Kind; tokens: number; isApart?: boolean }
+
+/** What the agent itself says about the session. */
 export type Facts = {
   window: number
   threshold?: number
-  /** Prompt tokens of the last response. */
+  /** What the agent says is in use. */
   tokens?: number
   model?: string
-  version?: string
+  /** The agent's name and version, such as `Claude Code 2.1.358`. */
+  agent?: string
+  /** Its own command for the totals by type. */
+  totalsBy?: string
   cache?: Cache
   usd?: number
   skillSources: Record<string, string>
-  /** `/context`'s own estimate, for before anything is sent. */
-  forecast: { kind: Kind; tokens: number }[]
+  /** Its own estimate, for before anything is sent. */
+  forecast: Forecast[]
   deferredTokens?: number
 }
 
@@ -31,7 +37,7 @@ export type Snapshot = {
   why?: string
   facts: Facts
   parts: Part[]
-  /** Where each part begins in the window, counted from 1. */
+  /** Where each part begins in the window, counted from 1 at the first whose place is known; those set apart begin before it. */
   starts: Map<Part, number>
   priced: Map<Part, Priced>
   used: number
@@ -47,29 +53,28 @@ export type Snapshot = {
   /** Average tokens a turn has added lately. */
   perTurn?: number
   prices?: PriceTable
-  /** How far Claude Code's own cost differs from these prices, as a ratio, once it is more than 2%. */
+  /** How far the agent's own cost differs from these prices, as a ratio, once it is more than 2%. */
   drift?: number
   cost: { last?: number; session?: number; gone?: number }
   unmatched: number
-  /** Answers neither heard nor in the transcript, whose cost had to be worked out. */
+  /** Answers that are nowhere recorded, whose cost had to be worked out. */
   workedOut: number
+  /** Requests that are not on record, or whose answers are not: their cost is missing. */
+  unrecorded: number
   now: number
 }
 
 /** The order a first request goes out in. */
-const STARTUP: Kind[] = ['tools', 'mcp', 'system', 'memory', 'agents', 'skills', 'user']
+const STARTUP: Kind[] = ['tools', 'mcp', 'system', 'context', 'memory', 'agents', 'skills', 'user']
 
-export function snapshotOf(ledger: Ledger, facts: Facts, prices: PriceTable | undefined, drift: number | undefined, now: number): Snapshot {
-  const base = { facts, requests: ledger.requests, turn: ledger.turn, prices, drift, unmatched: ledger.unmatched, workedOut: ledger.workedOut, now, compaction: ledger.compaction }
+export function snapshotOf(ledger: Account, facts: Facts, prices: PriceTable | undefined, drift: number | undefined, now: number): Snapshot {
+  const base = { facts, requests: ledger.requests, turn: ledger.turn, prices, drift, unmatched: ledger.unmatched, workedOut: ledger.workedOut, unrecorded: ledger.unrecorded, now, compaction: ledger.compaction }
   const nothing = { starts: new Map(), priced: new Map(), used: 0, replyFrom: 0, totals: {}, cost: {} }
   const request = ledger.current
-  if (ledger.fault !== undefined) {
-    const why = request === undefined ? 'this session has no request records' : ledger.fault === 'unrecorded' ? 'the last request was not recorded' : 'part of the request records is missing'
-    return { ...base, ...nothing, parts: [], state: 'unavailable', why }
-  }
+  if (ledger.fault !== undefined) return { ...base, ...nothing, parts: [], state: 'unavailable', why: ledger.fault }
   if (request === undefined || ledger.isStale) {
     const parts = STARTUP.flatMap(kind => facts.forecast.filter(one => one.kind === kind))
-      .map(({ kind, tokens }) => part(kind === 'user' && ledger.isStale ? 'summary' : kind, 'Not sent yet', tokens))
+      .map(({ kind, tokens, isApart }) => part(kind === 'user' && ledger.isStale ? 'summary' : kind, 'Not sent yet', tokens, isApart ? { isApart } : {}))
     return { ...base, ...nothing, state: 'forecast', parts, replyFrom: parts.length, used: parts.reduce((total, one) => total + sizeOf(one), 0), totals: kindTotals(parts) }
   }
   const parts = ledger.parts()
@@ -79,13 +84,14 @@ export function snapshotOf(ledger: Ledger, facts: Facts, prices: PriceTable | un
   const replyFrom = parts.length - ledger.replyCount()
   const last = lastCosts(parts, request, replyFrom, prices)
   const starts = new Map<Part, number>()
+  const apart = apartOf(parts)
   let used = 0
   for (const one of parts) {
-    starts.set(one, used + 1)
+    starts.set(one, used - apart + 1)
     used += sizeOf(one)
   }
   // How a request is billed is known once it is answered; until then, its model's usual rates.
-  const rates = ratesOf(prices, request.billing ?? billingKey(request.model, {}, used))
+  const rates = ratesOf(prices, request.billing ?? ledger.billingFor(request.model, used))
   const isLong = (facts.cache?.ttl ?? (request.write5m > request.write1h ? '5m' : '1h')) === '1h'
   const priced = new Map<Part, Priced>()
   parts.forEach((one, index) => priced.set(one, {

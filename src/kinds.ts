@@ -7,13 +7,13 @@ export const NAMES: Record<Kind, string> = {
   tools: 'Tool definitions',
   mcp: 'MCP servers',
   system: 'System prompt',
-  memory: 'CLAUDE.md and memory',
+  memory: 'Instruction files and memory',
   skills: 'Skills',
   agents: 'Subagent types',
   context: 'Environment and reminders',
   summary: 'Compaction summary',
   user: 'Your messages',
-  reply: 'Claude’s replies',
+  reply: 'The model’s replies',
   thinking: 'Thinking',
   call: 'Tool calls',
   output: 'Tool outputs',
@@ -23,7 +23,7 @@ export const NAMES: Record<Kind, string> = {
 }
 
 /** One of a kind. */
-export const ONE: Partial<Record<Kind, string>> = { user: 'Your message', reply: 'Claude’s reply' }
+export const ONE: Partial<Record<Kind, string>> = { user: 'Your message', reply: 'The model’s reply' }
 
 /** Kinds that always get a cell of their own, however small. */
 export const isSetup = (kind: Kind): boolean =>

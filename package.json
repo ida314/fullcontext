@@ -1,0 +1,15 @@
+{
+  "name": "fullcontext",
+  "version": "1.0.0",
+  "private": true,
+  "description": "See everything in your TUI agent's context window, in the exact order it was sent",
+  "license": "MIT",
+  "repository": "github:ida314/fullcontext",
+  "type": "module",
+  "exports": {
+    ".": "./opencode/server.ts",
+    "./tui": "./opencode/tui.tsx",
+    "./rpc": "./opencode/rpc.ts"
+  },
+  "files": ["opencode", "src"]
+}

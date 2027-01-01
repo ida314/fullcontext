@@ -1,3 +1,4 @@
+import { apartOf, sizeOf } from './account.ts'
 import { blanks, heaviest } from './bar.ts'
 import type { Bar, Cell, Group, Slice } from './bar.ts'
 import { factsOf, ownOf, topOf } from './cards.ts'
@@ -6,7 +7,6 @@ import type { Line } from './detail.ts'
 import { oneLine } from './json.ts'
 import { isSetup } from './kinds.ts'
 import type { Kind } from './kinds.ts'
-import { sizeOf } from './ledger.ts'
 import type { Item, Part, Source } from './parts.ts'
 import type { Snapshot } from './snapshot.ts'
 import { idOf } from './texts.ts'
@@ -47,10 +47,12 @@ export function chosenCell({ kind, holds }: Chosen, snap: Snapshot): Cell | unde
   })
   // Of a stretch of conversation, what is left decides what it is.
   if (slices.length > 0) return { kind: isSetup(kind) ? kind : heaviest(slices), slices }
-  if (kind === 'free' || kind === 'reserve') return blanks(snap.used, snap.facts.window, snap.facts.threshold).find(span => span.kind === kind)
+  const apart = apartOf(snap.parts)
+  const { window, threshold } = snap.facts
+  if (kind === 'free' || kind === 'reserve') return blanks(snap.used - apart, window - apart, threshold && threshold - apart).find(span => span.kind === kind)
   if (!isSetup(kind) && snap.state !== 'forecast') return undefined
   // A block that was sent anew is still that block.
-  let start = 0
+  let start = -apart
   const all = snap.parts.map((part): Slice => ({ part, start: (start += sizeOf(part)) - sizeOf(part), tokens: sizeOf(part) }))
   const first = all.findIndex(({ part }) => part.kind === kind)
   const next = all.findIndex(({ part }, index) => index > first && part.kind !== kind)
@@ -122,7 +124,7 @@ const nameOf = (part: Part, item: Item): string =>
 
 function noteOf(part: Part, item: Item, snap: Snapshot): string {
   if (item.isOpening) return ''
-  const note = part.kind === 'system' ? sectionNote(item.name) : part.kind === 'skills' ? snap.facts.skillSources[item.name] : item.note
+  const note = item.note ?? (part.kind === 'system' ? sectionNote(item.name) : part.kind === 'skills' ? snap.facts.skillSources[item.name] : undefined)
   return note === undefined ? '' : ` · ${note}`
 }
 

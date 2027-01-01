@@ -1,12 +1,12 @@
+import { apartOf, sizeOf } from './account.ts'
 import type { Bar, Cell, Group, Slice } from './bar.ts'
 import { about, costSoFar, headline, inFull, lineOf, titleOf, when } from './detail.ts'
 import type { Line } from './detail.ts'
 import { NAMES, isSetup } from './kinds.ts'
 import type { Kind } from './kinds.ts'
-import { sizeOf } from './ledger.ts'
 import type { Part } from './parts.ts'
 import type { Snapshot } from './snapshot.ts'
-import { count, dayName, dollars, percent, signed, tokensText } from './words.ts'
+import { count, dollars, percent, pricedBy, signed, tokensText } from './words.ts'
 
 export type Card = { first: number; count: number; kind: Kind; lines: Line[] }
 
@@ -81,7 +81,7 @@ export function topOf(cell: Cell, snap: Snapshot, width: number): Line[] {
 
   const start = own[0]!.start
   const total = snap.totals[kind] ?? 0
-  const place = [`Tokens ${count(start + 1)}–${count(start + size)}`]
+  const place = [start < 0 ? 'Position not known' : `Tokens ${count(start + 1)}–${count(start + size)}${apartOf(snap.parts) > 0 ? ' (tools not counted)' : ''}`]
   if (snap.before) place.push(`last turn ${signed(total - (snap.before[kind] ?? 0))}`)
   if (Math.abs(total - size) >= 1) place.push(`${lower(kind)} in all ${count(total)} (${percent(total, window)})`)
   return [first, { text: place.join(' · ') }, costLine(own, snap, width)]
@@ -121,7 +121,7 @@ function partLine({ part, tokens }: Slice): Line {
   return { ...inFull(line), kind: part.kind, tokens }
 }
 
-const lower = (kind: Kind): string => (/^(?:reply|mcp|memory)$/.test(kind) ? NAMES[kind] : NAMES[kind].toLowerCase())
+const lower = (kind: Kind): string => (kind === 'mcp' ? NAMES.mcp : NAMES[kind].toLowerCase())
 
 /** These tokens' share of what the parts they belong to cost in the last request, and would cost to cache again. */
 function costLine(slices: readonly Slice[], snap: Snapshot, width: number): Line {
@@ -133,10 +133,10 @@ function costLine(slices: readonly Slice[], snap: Snapshot, width: number): Line
   const recache = sum('recache')
   const last = isAnswered ? sum('last') : 0
   if (recache === undefined || last === undefined) return { text: `No price for ${snap.request?.model ?? 'this model'}`, isDim: true }
-  const off = snap.drift === undefined ? '' : ` · Claude Code’s own figures differ by ${Math.round(Math.abs(snap.drift - 1) * 100)}%`
-  const above = costSoFar(snap, slices) === undefined ? '' : 'above: this session so far'
-  const now = isAnswered ? `${dollars(last)} last request` : 'No reply yet'
+  const off = snap.drift === undefined ? '' : ` · the agent’s own figures differ by ${Math.round(Math.abs(snap.drift - 1) * 100)}%`
+  const above = costSoFar(snap, slices) === undefined ? '' : `above: ${snap.unrecorded > 0 ? 'the requests on record' : 'this session so far'}`
+  const now = isAnswered ? `${dollars(last)} last request` : 'Last request not counted yet'
   const long = [now, `${dollars(recache)} to re-cache`, above].filter(Boolean).join(' · ')
-  const dated = `${long} (API list prices, ${dayName(snap.prices)})${off}`
-  return { text: dated.length <= width ? dated : `${long} (API list${off === '' ? '' : ', disputed'})` }
+  const dated = `${long} (${pricedBy(snap.prices)})${off}`
+  return { text: dated.length <= width ? dated : `${long} (${snap.prices?.source ?? 'API list'}${off === '' ? '' : ', disputed'})` }
 }
