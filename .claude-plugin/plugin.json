@@ -1,7 +1,7 @@
 {
   "name": "fullcontext",
   "displayName": "Full Context",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A color-coded bar under the prompt that maps what fills the context window, in the order it was sent. Point at a square for details, click it to read what is in it, or run /fullcontext for everything.",
   "author": { "name": "Dylan Dodds", "url": "https://github.com/ida314" },
   "homepage": "https://github.com/ida314/fullcontext",
