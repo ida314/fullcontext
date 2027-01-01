@@ -6,7 +6,7 @@ import type { Kind } from './kinds.ts'
 import { sizeOf } from './ledger.ts'
 import type { Part } from './parts.ts'
 import type { Snapshot } from './snapshot.ts'
-import { count, dayName, dollars, percent, signed, tokensText } from './words.ts'
+import { count, dayName, percent, roughly, signed, tokensText } from './words.ts'
 
 export type Card = { first: number; count: number; kind: Kind; lines: Line[] }
 
@@ -134,8 +134,8 @@ function costLine(slices: readonly Slice[], snap: Snapshot, width: number): Line
   const last = isAnswered ? sum('last') : 0
   if (recache === undefined || last === undefined) return { text: `No price for ${snap.request?.model ?? 'this model'}`, isDim: true }
   const off = snap.drift === undefined ? '' : ` · Claude Code’s own figures differ by ${Math.round(Math.abs(snap.drift - 1) * 100)}%`
-  const now = isAnswered ? `${dollars(last)} last request` : 'No reply yet'
-  const long = `${now} · ${dollars(recache)} to re-cache`
+  const now = isAnswered ? `${roughly(last)} last request` : 'No reply yet'
+  const long = `${now} · ${roughly(recache)} to re-cache`
   const dated = `${long} (API list prices, ${dayName(snap.prices)})${off}`
   return { text: dated.length <= width ? dated : `${long} (API list${off === '' ? '' : ', disputed'})` }
 }

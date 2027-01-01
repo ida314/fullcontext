@@ -10,7 +10,7 @@ import { sizeOf } from './ledger.ts'
 import type { Item, Part, Source } from './parts.ts'
 import type { Snapshot } from './snapshot.ts'
 import { idOf } from './texts.ts'
-import { clock, count, dollars, plural, shortPath, tokensText } from './words.ts'
+import { clock, count, plural, roughly, shortPath, tokensText } from './words.ts'
 
 /** The squares that were clicked, as shares of the parts they hold: a part's size can change with every answer. */
 export type Chosen = { kind: Kind; name: string; holds: { part: Part; from: number; share: number }[] }
@@ -86,14 +86,22 @@ export function segmentOf(cell: Cell, snap: Snapshot, width: number): Segment {
     const mine = own.filter(one => one.kind === 'user').length
     facts.push({ text: `${plural(own.length, 'item')}${mine === 0 ? '' : `, ${mine === 1 ? 'one of them your message' : `${mine} of them your messages`}`}`, isDim: true })
   }
+  // The title counts the block alone, and the pieces below hold these too.
+  const guests = isFilled ? cell.slices.filter(({ part }) => !own.includes(part)) : []
+  if (guests.length > 0) {
+    const tokens = guests.reduce((total, slice) => total + slice.tokens, 0)
+    facts.push({ text: `Also here, too small for a square: ~${count(tokens)} tokens${priceText(snap, guests)}`, isDim: true })
+  }
   return { title: title!, facts, pieces: isFilled ? piecesOf(cell, snap) : [] }
 }
 
+const priceText = (snap: Snapshot, stretches: readonly { part: Part; tokens: number }[]): string => {
+  const cost = costSoFar(snap, stretches)
+  return cost === undefined ? '' : ` · ${roughly(cost)}`
+}
+
 function piecesOf({ kind, slices }: Cell, snap: Snapshot): Piece[] {
-  const priceOf = (part: Part, tokens: number): string => {
-    const cost = costSoFar(snap, [{ part, tokens }])
-    return cost === undefined ? '' : ` · ${dollars(cost)}`
-  }
+  const priceOf = (part: Part, tokens: number): string => priceText(snap, [{ part, tokens }])
   return slices.flatMap(({ part, tokens }, index) => {
     const start = snap.starts.get(part) ?? 1
     // Things too small for a cell of their own keep their color, to tell them from the block they lie by.

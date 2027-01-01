@@ -127,7 +127,7 @@ This is how it works in Claude Code:
 - **Order:** Claude Code records each request in the session's transcript, as a list of fingerprints of the messages it sent. Full Context matches those with the messages themselves, so the order on the bar is the order the model got.
 - **Sizes:** the total of each request is the API's own count. A message added on its own is therefore exact. Where several were added together, the split between them is an estimate, marked `~`.
 - **Costs:** each item is priced by whether it was read from the prompt cache, written to it or neither, at Anthropic's list prices for your model. On a subscription, this is what the same use would cost on the API, not something you are charged.
-  - **Session** (`$0.150 session`): what the item has cost so far, added up over every request of this session that it was part of. The whole conversation is sent with each request, so this grows even when the item does not.
+  - **Session** (`~$0.150 session`): what the item has cost so far, added up over every request of this session that it was part of. The whole conversation is sent with each request, so this grows even when the item does not.
   - **Last request:** the item's share of the most recent request alone. It is usually small, because reading from the cache is cheap.
   - **To re-cache:** what writing the item to the prompt cache once more would cost, as happens when the cache has expired. It counts toward the other two only once that happens.
 - **Prices:** they come from Anthropic's public pricing page, checked once a day. Each card shows their date. A model that is not on the page shows "no price".

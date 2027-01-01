@@ -2,6 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import { layOut } from '../src/bar.ts'
 import { Follower } from '../src/follow.ts'
+import { isSetup } from '../src/kinds.ts'
 import { Ledger } from '../src/ledger.ts'
 import { chosenCell, chosenOf, fitted, foldsOf, gistOf, goneLines, openGroups, pageOf, segmentOf } from '../src/segment.ts'
 import { SHIPPED } from '../src/shipped-prices.ts'
@@ -11,14 +12,16 @@ import { SYSTEM, Transcript, session, text } from './transcript.ts'
 
 const NOW = Date.parse('2026-12-31T12:05:00Z')
 
+const price = (figure: string) => Number(/ · [~<]\$([\d.]+)/.exec(figure)?.[1] ?? NaN)
+
 /** A window read from its file, so that every part knows where its text lies. */
-async function windowOf(log: Transcript, size = 6_000) {
+async function windowOf(log: Transcript, size = 6_000, width = 175) {
   const bytes = new TextEncoder().encode(log.toString())
   const read = async (offset: number, length: number) => bytes.slice(offset, offset + length)
   const ledger = new Ledger()
   for await (const { rows, places } of new Follower('/session', { size: async () => bytes.length, read: (_, offset, length) => read(offset, length) }).rows()) await ledger.feed(rows, places)
   const snap = snapshotOf(ledger, { window: size, threshold: size - 500, skillSources: {}, forecast: [] }, SHIPPED, undefined, NOW)
-  const bar = layOut(snap.parts, size, size - 500, 175)
+  const bar = layOut(snap.parts, size, size - 500, width)
   /** What the pane says of a cell: its headings and their texts. */
   const open = async (cell: Parameters<typeof segmentOf>[0]) => {
     const segment = segmentOf(cell, snap, 90)
@@ -34,17 +37,29 @@ describe('a segment', () => {
     const { title, pieces, texts } = await open(bar.groups.find(group => group.cell.kind === 'system')!.cell)
     expect(title.text).toBe('System prompt')
     expect(pieces.map(piece => piece.head.text)).toEqual(['Identity', 'Harness', 'Environment'])
-    expect(pieces[1]!.head.figure).toMatch(/^~[\d,]+ tokens · \$[\d.]+ · fixed$/)
+    expect(pieces[1]!.head.figure).toMatch(/^~[\d,]+ tokens · ~\$[\d.]+ · fixed$/)
     expect(texts.join('\n\n')).toBe(SYSTEM.replace(/ +$/gm, ''))
   })
 
   test('has prices for its pieces that add up to its own', async () => {
     const { bar, open } = await windowOf(await session())
-    const price = (figure: string) => Number(/ · <?\$([\d.]+)/.exec(figure)?.[1] ?? NaN)
     for (const kind of ['system', 'output']) {
       const { title, pieces } = await open(bar.groups.find(group => group.cell.kind === kind)!.cell)
       const total = pieces.reduce((sum, { head }) => sum + price(head.figure!), 0)
       expect(Math.abs(total - price(title.figure!))).toBeLessThan(0.001 * (pieces.length + 1))
+    }
+  })
+
+  test('prices what was too small for a square apart from the block it lies by', async () => {
+    const { bar, open } = await windowOf(await session(), 6_000, 6)
+    const shared = bar.groups.filter(({ cell }) => isSetup(cell.kind) && cell.slices.some(({ part }) => part.kind !== cell.kind))
+    expect(shared.length).toBeGreaterThan(0)
+    for (const { cell } of shared) {
+      const { title, facts, pieces } = await open(cell)
+      const guests = facts.find(line => line.text.startsWith('Also here, too small for a square: '))!
+      const total = pieces.reduce((sum, { head }) => sum + price(head.figure!), 0)
+      expect(price(guests.text)).toBeGreaterThan(0)
+      expect(Math.abs(total - price(title.figure!) - price(guests.text))).toBeLessThan(0.001 * (pieces.length + 2))
     }
   })
 
