@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "module": "esnext", "moduleResolution": "bundler", "types": ["node"],
+    "strict": true, "noUncheckedIndexedAccess": true, "noImplicitOverride": true, "verbatimModuleSyntax": true, "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true, "noEmit": true, "skipLibCheck": true, "jsx": "preserve", "jsxImportSource": "@opentui/solid"
+  },
+  "include": ["."]
+}

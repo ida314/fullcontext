@@ -1,2 +1,4 @@
 # Written by Claude Code when it loads the mod
 .claude-plugin/types/
+# Only for the type check
+node_modules/

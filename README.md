@@ -3,19 +3,20 @@
 [![Checks](https://github.com/ida314/fullcontext/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/ida314/fullcontext/actions/workflows/checks.yml)
 [![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fida314%2Ffullcontext%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version)](https://github.com/ida314/fullcontext/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Needs Claude Code 2.1.287 or later](https://img.shields.io/badge/Claude_Code-2.1.287%2B-d97757)](#install)
+[![Needs Claude Code 2.1.287 or later](https://img.shields.io/badge/Claude_Code-2.1.287%2B-d97757)](#claude-code)
+[![Needs opencode 2.5.1 or later](https://img.shields.io/badge/opencode-2.5.1%2B-6b7280)](#opencode)
 
 **See what fills your TUI agent's context window, in the order it was sent, and what each piece costs.**
 
 ![Recording of Full Context in a TUI agent. The pointer moves along the row of squares under the prompt, and a card gives the size and cost of each part: MCP servers, tools, system prompt, CLAUDE.md, skills, and a file that the agent read. A click on the yellow squares opens a pane that lists every skill. At the end, a card shows the free space and the room left before auto-compact](assets/demo.gif)
 
-Full Context is a mod for TUI agents, the coding agents that run in your terminal. It adds one row of squares under the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it. When a session fills up or gets expensive, you can see which file, tool output, skill or MCP server is behind it.
+Full Context is a mod for TUI agents, the coding agents that run in your terminal. It adds one row of squares at the prompt that maps the context window from its first token to its last. Each square is a slice of the window, colored by what fills it. When a session fills up or gets expensive, you can see which file, tool output, skill or MCP server is behind it.
 
 - **Point at a square** to see what it holds, how big it is and what it has cost in this session.
 - **Click a square** to read what is in it: the file, the tool output, the system prompt.
 - **Run `/fullcontext`** to see everything at once, largest first or in order.
 
-**Supported agents:** Claude Code. See [Compatibility](#compatibility) for where it has been tested.
+**Supported agents:** Claude Code and [opencode](https://opencode.ai). See [Compatibility](#compatibility) for what opencode lacks and where each has been tested.
 
 ## Install
 
@@ -40,6 +41,19 @@ Pointing and clicking need Claude Code's [fullscreen mode](https://code.claude.c
 **To update it,** type `/plugin marketplace update fullcontext`. Other sessions that are already open get the new version with `/reload-plugins`. To have it updated for you, run `/plugin`, go to **Marketplaces**, select `fullcontext` and turn on auto-update.
 
 **To remove it,** run `claude plugin marketplace remove fullcontext`. That removes the mod too.
+
+### opencode
+
+Run this in a shell, with opencode 2.5.1 or later. The second line interrupts whatever opencode is working on:
+
+```sh
+opencode plugin add github:ida314/fullcontext
+opencode service restart
+```
+
+Then start opencode again. The bar appears above the prompt. In a session from before, it says "order unavailable" until your next message.
+
+**To update it,** run `opencode plugin update github:ida314/fullcontext`. **To remove it,** run `opencode plugin remove github:ida314/fullcontext`. After either, run `opencode service restart` and start opencode again.
 
 ## What is using up my context window?
 
@@ -66,12 +80,13 @@ Keep `/context` for its advice on what to trim, which Full Context does not give
 
 ## Compatibility
 
-| Where | Status |
-| --- | --- |
-| Claude Code in a terminal on Linux | ✅ Tested with 2.1.358, inside and outside tmux |
-| Claude Code in a terminal on macOS and Windows | ❔ Not tested yet. If you try it, [say how it went](https://github.com/ida314/fullcontext/issues) |
-| The Claude desktop app and the VS Code panel | ❌ The bar is not drawn there. An editor's built-in terminal counts as a terminal |
-| Other agents, such as Codex CLI and OpenCode | ❌ Not supported |
+| Where | Status | Missing |
+| --- | --- | --- |
+| Claude Code in a terminal on Linux | ✅ Tested with 2.1.358, inside and outside tmux | – |
+| opencode in a terminal on Linux | ✅ Tested with 2.5.1 and 2.7.0, inside tmux | No `c` (count exactly). No bar in `opencode mini`, which loads no plugins. On most models other than Claude, the position of the tools is not known |
+| Either of them in a terminal on macOS and Windows | ❔ Not tested yet. If you try it, [say how it went](https://github.com/ida314/fullcontext/issues) | |
+| The Claude desktop app and the VS Code panel | ❌ The bar is not drawn there. An editor's built-in terminal counts as a terminal | |
+| Other agents | ❌ Not supported | |
 
 ## Reading the bar
 
@@ -80,6 +95,8 @@ Keep `/context` for its advice on what to trim, which Full Context does not give
 The first square holds the first tokens of the last request, and free space comes last. How much each square stands for depends on the window and your terminal: with a 200k window and room for 120 squares, it is about 1,700 tokens. Blocks such as the system prompt always get at least one square, regardless of their size.
 
 A square that holds several things takes the color of what fills most of it.
+
+Some models get the tool definitions apart from the messages, so nothing tells whether those come before the system prompt or after it. They then stand at the left end, with a gap behind them, and their card says "Position not known".
 
 | Color | What it is |
 | --- | --- |
@@ -122,7 +139,7 @@ Press `o` to see everything in order instead, and Esc to close it.
 
 ## Where the numbers come from
 
-This is how it works in Claude Code:
+In Claude Code:
 
 - **Order:** Claude Code records each request in the session's transcript, as a list of fingerprints of the messages it sent. Full Context matches those with the messages themselves, so the order on the bar is the order the model got.
 - **Sizes:** the total of each request is the API's own count. A message added on its own is therefore exact. Where several were added together, the split between them is an estimate, marked `~`.
@@ -130,25 +147,36 @@ This is how it works in Claude Code:
 - **Prices:** they come from Anthropic's public pricing page, checked once a day. Each card shows their date. A model that is not on the page shows "no price".
 - **Missing replies:** a transcript can lack some of the model's replies. Their cost is then worked out from the requests around them, and the full view says for how many.
 
+In opencode:
+
+- **Order:** Full Context sees each request as opencode builds it, and compares it with what leaves for the provider. If the two differ, the bar says "order unavailable".
+- **Sizes:** the total of each request is the provider's own count, as opencode reports it. Splits are estimates, as above.
+- **Costs:** they come from the prices opencode has for your model, so a free model shows $0. They start with the first request after you install Full Context.
+
 ## What leaves your machine
 
-Full Context reads the session's transcript on your own disk and sends it nowhere. It makes two kinds of request:
+Full Context reads your session on your own computer and sends it nowhere. In opencode, it makes no requests over the internet. In Claude Code, it makes two kinds:
 
 - Once a day, it fetches Anthropic's public [pricing page](https://platform.claude.com/docs/en/about-claude/pricing). That request says nothing about you or your session.
 - If you press **count exactly** in the full view, Claude Code has the API count your context, as it does for `/context`.
 
-It starts no programs, calls no model and leaves your prompts and tool calls as they are. The only things it saves are the prices and the window sizes it last saw.
+It starts no programs, calls no model and leaves your prompts and tool calls as they are. What it saves depends on the agent:
 
-In Claude Code, a [mod](https://code.claude.com/docs/en/plugins/mods/overview) runs with your permissions, so check that for yourself before you install it. This lists every event it handles and every call it makes, without running it:
+- **Claude Code:** the prices and the window sizes it last saw.
+- **opencode:** what each request held, as sizes, names and message ids, with the instructions, tool definitions and notes that opencode or a plugin added. What you and the model wrote is not copied. All of it is in opencode's own storage and is deleted 30 days after the session's last request. If you remove Full Context before that, it stays there.
+
+It runs with your permissions, so check that for yourself before you install it. For the [mod](https://code.claude.com/docs/en/plugins/mods/overview) in Claude Code, this lists every event it handles and every call it makes, without running it:
 
 ```sh
 git clone https://github.com/ida314/fullcontext
 claude plugin validate ./fullcontext
 ```
 
-There are no dependencies and no build step: what is in `hooks/` and `src/` is what runs.
+There are no dependencies and no build step: what is in `hooks/`, `opencode/` and `src/` is what runs.
 
 ## Good to know
+
+In Claude Code:
 
 - It draws in the terminal, for the main conversation. Subagents have windows of their own, which it does not show.
 - Without fullscreen mode or a mouse, the bar and `/fullcontext` still work.
@@ -158,9 +186,14 @@ There are no dependencies and no build step: what is in `hooks/` and `src/` is w
 - The model's thinking shows only its size, because the transcript does not hold its text.
 - In the system prompt, the labels "fixed" and "editable" are Full Context's own. Claude Code does not report that.
 
+In opencode:
+
+- A card floats over the conversation, above the bar. A click opens the pane beside the conversation, and the prompt keeps the keys.
+- The session of a subagent has a bar of its own.
+
 ### If the bar says "order unavailable"
 
-Full Context depends on the request records in the transcript, and their format is not documented, so a new version of Claude Code can change it. When the records are missing or do not match, the bar gives the reason and shows only how full the window is, instead of guessing. Update Full Context first. If that does not help, [open an issue](https://github.com/ida314/fullcontext/issues/new?template=bug.yml) with the reason it gives.
+Full Context depends on records that the agent keeps for itself, such as the transcript in Claude Code. Their format is not documented, so a new version of the agent can change it. When the records are missing or do not match, the bar gives the reason and shows only how full the window is, instead of guessing. Update Full Context first. If that does not help, [open an issue](https://github.com/ida314/fullcontext/issues/new?template=bug.yml) with the reason it gives.
 
 ## Contributing
 

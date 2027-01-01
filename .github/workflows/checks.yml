@@ -27,3 +27,22 @@ jobs:
       - run: claude --version
       - run: claude plugin validate .
       - run: claude plugin test .
+
+  # What is in hooks/ and src/ needs types that only a session of Claude Code writes, so this checks the rest.
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The oldest version that the plugin works with. The weekly run takes the newest one, to find what has changed.
+      OPENCODE: ${{ github.event_name == 'schedule' && 'latest' || '2.5.1' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # The oldest one that runs TypeScript as it is.
+          node-version: '22.18'
+      - name: Get the types of what opencode and Node supply
+        run: npm install --no-save --no-package-lock --ignore-scripts typescript@5 @types/node@22 "@opencode/plugin@$OPENCODE" @opentui/core@0.9 @opentui/solid@0.9 solid-js@1.9
+      - run: npx tsc -p opencode
+      - name: Compare the versions of the two plugins
+        run: test "$(jq -r .version .claude-plugin/plugin.json package.json | sort -u | wc -l)" = 1
